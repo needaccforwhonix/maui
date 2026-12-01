@@ -33,11 +33,13 @@ namespace Microsoft.Maui.Handlers
 				platformView,
 				ClearSelection,
 				() => UpdateValue(nameof(IPickerClearButton.IsClearButtonVisible)));
+			platformView.ClearButtonManager = _clearButtonManager;
 		}
 
 		protected override void DisconnectHandler(MauiPicker platformView)
 		{
 			platformView.Click -= OnClick;
+			platformView.ClearButtonManager = null;
 			_clearButtonManager?.Dispose();
 			_clearButtonManager = null;
 
