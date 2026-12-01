@@ -277,6 +277,8 @@ public partial class PickerHandler2 : ViewHandler<IPicker, MauiMaterialPickerTex
 		});
 	}
 
+	internal AppCompatAlertDialog? PickerDialog => _dialog;
+
 	void ShowPickerDialog()
 	{
 		if (_dialog is null)
