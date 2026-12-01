@@ -14,8 +14,11 @@ public partial class PickerHandler2 : ViewHandler<IPicker, MauiMaterialPickerTex
 	ColorStateList? _defaultHintTextColors;
 	PickerClearButtonManager? _clearButtonManager;
 
-	public static PropertyMapper<IPicker, PickerHandler2> Mapper =
-		new(ViewMapper)
+	public static PropertyMapper<IPicker, PickerHandler2> Mapper = CreateMapper();
+
+	static PropertyMapper<IPicker, PickerHandler2> CreateMapper()
+	{
+		var mapper = new PropertyMapper<IPicker, PickerHandler2>(ViewMapper)
 		{
 			[nameof(IPicker.Background)] = MapBackground,
 			[nameof(IPicker.CharacterSpacing)] = MapCharacterSpacing,
@@ -30,12 +33,14 @@ public partial class PickerHandler2 : ViewHandler<IPicker, MauiMaterialPickerTex
 			[nameof(ITextAlignment.VerticalTextAlignment)] = MapVerticalTextAlignment,
 			[nameof(IPicker.IsOpen)] = MapIsOpen,
 			[nameof(IPickerClearButton.IsClearButtonVisible)] = MapIsClearButtonVisible,
-			[nameof(IView.IsEnabled)] = static (handler, picker) =>
-			{
-				ViewMapper.UpdateProperty(handler, picker, nameof(IView.IsEnabled));
-				handler.UpdateValue(nameof(IPickerClearButton.IsClearButtonVisible));
-			},
 		};
+		mapper[nameof(IView.IsEnabled)] = (handler, picker) =>
+		{
+			mapper.UpdateChainedProperty(nameof(IView.IsEnabled), handler, picker);
+			handler.UpdateValue(nameof(IPickerClearButton.IsClearButtonVisible));
+		};
+		return mapper;
+	}
 
 	public static CommandMapper<IPicker, PickerHandler2> CommandMapper = new(ViewCommandMapper)
 	{
