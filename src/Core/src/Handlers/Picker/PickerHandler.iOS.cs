@@ -363,6 +363,8 @@ namespace Microsoft.Maui.Handlers
 			UIImage? _normal;
 			UIImage? _highlighted;
 			UIImage? _installed;
+			Color? _color;
+			nfloat _scale;
 
 			public UIButton Button { get; } = button;
 
@@ -372,6 +374,8 @@ namespace Microsoft.Maui.Handlers
 				var highlighted = Button.ImageForState(UIControlState.Highlighted);
 				var ownsNormal = IsInstalled(normal);
 				var ownsHighlighted = IsInstalled(highlighted);
+				if (ownsNormal && ownsHighlighted && color.Equals(_color) && scale == _scale)
+					return;
 
 				// UIKit can install new source images when its button appearance changes.
 				if (!ownsNormal)
@@ -388,6 +392,8 @@ namespace Microsoft.Maui.Handlers
 
 				// An original-mode image does not override the native button's inherited TintColor.
 				_installed = rendered.ImageWithRenderingMode(UIImageRenderingMode.AlwaysOriginal);
+				_color = color;
+				_scale = scale;
 				Button.SetImage(_installed, UIControlState.Normal);
 				Button.SetImage(_installed, UIControlState.Highlighted);
 			}
