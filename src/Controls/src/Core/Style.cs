@@ -19,7 +19,7 @@ namespace Microsoft.Maui.Controls
 	{
 		internal const string StyleClassPrefix = "Microsoft.Maui.Controls.StyleClass.";
 
-		readonly BindableProperty _basedOnResourceProperty = BindableProperty.CreateAttached("BasedOnResource", typeof(Style), typeof(Style), default(Style),
+		readonly BindableProperty _basedOnResourceProperty = BindableProperty<Style>.CreateCompatible("BasedOnResource", typeof(Style), default(Style),
 			propertyChanged: OnBasedOnResourceChanged);
 
 		readonly ConditionalWeakTable<BindableObject, object> _targets = new();
@@ -351,7 +351,7 @@ namespace Microsoft.Maui.Controls
 			}
 		}
 
-		Style GetBasedOnResource(BindableObject bindable) => (Style)bindable.GetValue(_basedOnResourceProperty);
+		Style GetBasedOnResource(BindableObject bindable) => bindable.GetValue((BindableProperty<Style>)_basedOnResourceProperty);
 
 		static void OnBasedOnResourceChanged(BindableObject bindable, object oldValue, object newValue)
 		{
