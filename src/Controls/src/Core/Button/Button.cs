@@ -17,7 +17,7 @@ namespace Microsoft.Maui.Controls
 	/// </summary>
 	[DebuggerDisplay("{GetDebuggerDisplay(), nq}")]
 	[ElementHandler(typeof(ButtonHandler))]
-	public partial class Button : View, IFontElement, ITextElement, IBorderElement, IButtonController, IElementConfiguration<Button>, IPaddingElement, IImageController, IViewController, IButtonElement, ICommandElement, IImageElement, IButton, ITextButton, IImageButton
+	public partial class Button : View, IFontElement, ITextElement, ITextAlignment, IBorderElement, IButtonController, IElementConfiguration<Button>, IPaddingElement, IImageController, IViewController, IButtonElement, ICommandElement, IImageElement, IButton, ITextButton, IImageButton
 	{
 		const double DefaultSpacing = 10;
 
@@ -111,6 +111,75 @@ namespace Microsoft.Maui.Controls
 		public static readonly BindableProperty LineBreakModeProperty = BindableProperty<LineBreakMode>.CreateCompatible(
 			nameof(LineBreakMode), typeof(Button), LineBreakMode.NoWrap,
 			propertyChanged: (bindable, oldvalue, newvalue) => ((Button)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged));
+
+		/// <summary>Identifies the <see cref="HorizontalTextAlignment"/> bindable property.</summary>
+		public static readonly BindableProperty HorizontalTextAlignmentProperty = BindableProperty<TextAlignment>.CreateCompatible(
+			nameof(HorizontalTextAlignment), typeof(Button), TextAlignment.Center,
+			validateValue: (bindable, value) => value is TextAlignment.Justify || ValidateTextAlignment(bindable, value),
+			propertyChanged: (bindable, oldValue, newValue) => ((Button)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged));
+
+		/// <summary>Identifies the <see cref="VerticalTextAlignment"/> bindable property.</summary>
+		public static readonly BindableProperty VerticalTextAlignmentProperty = BindableProperty<TextAlignment>.CreateCompatible(
+			nameof(VerticalTextAlignment), typeof(Button), TextAlignment.Center,
+			validateValue: ValidateTextAlignment,
+			propertyChanged: (bindable, oldValue, newValue) => ((Button)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged));
+
+		/// <summary>
+		/// Gets or sets the horizontal alignment of the title and its image within the padded button.
+		/// This is a bindable property.
+		/// </summary>
+		/// <remarks>
+		/// Supports Start, Center, End, and Justify on Android, iOS, Mac Catalyst, and Windows. Justify
+		/// distributes words across wrapped lines; Android requires API 26 or later for justification.
+		/// Start and End follow the effective
+		/// flow direction. The reported default is Center, but native rendering is preserved until
+		/// the property is explicitly set. Clearing the value restores native alignment.
+		/// Image-only buttons retain their existing alignment.
+		/// </remarks>
+		public TextAlignment HorizontalTextAlignment
+		{
+			get => GetValue((BindableProperty<TextAlignment>)HorizontalTextAlignmentProperty);
+			set => SetValue((BindableProperty<TextAlignment>)HorizontalTextAlignmentProperty, value);
+		}
+
+		/// <summary>
+		/// Gets or sets the vertical alignment of the title and its image within the padded button.
+		/// This is a bindable property.
+		/// </summary>
+		/// <remarks>
+		/// Supports Start (top), Center, and End (bottom) on Android, iOS, Mac Catalyst, and Windows. The reported default
+		/// is Center, but native rendering is preserved until the property is explicitly set.
+		/// Clearing the value restores native alignment. Image-only buttons retain their existing alignment.
+		/// </remarks>
+		public TextAlignment VerticalTextAlignment
+		{
+			get => GetValue((BindableProperty<TextAlignment>)VerticalTextAlignmentProperty);
+			set => SetValue((BindableProperty<TextAlignment>)VerticalTextAlignmentProperty, value);
+		}
+
+		static bool ValidateTextAlignment(BindableObject bindable, TextAlignment value) =>
+			value is TextAlignment.Start or TextAlignment.Center or TextAlignment.End;
+
+		private protected override void OnBindablePropertySetCompleted(BindableProperty property, bool changed)
+		{
+			base.OnBindablePropertySetCompleted(property, changed);
+
+			// Setting or clearing Center changes explicit alignment even when the value is unchanged.
+			if (!changed && (property == HorizontalTextAlignmentProperty || property == VerticalTextAlignmentProperty))
+			{
+				InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
+				Handler?.UpdateValue(property.PropertyName);
+			}
+#if IOS || MACCATALYST
+			else if (!changed && property == ContentLayoutProperty &&
+				Handler is ButtonHandler { PlatformView: { } platformButton } &&
+				_configuredImageLayoutRequested != ShouldMapConfiguredImageLayout(platformButton))
+			{
+				Handler.UpdateValue(nameof(ContentLayout));
+				InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
+			}
+#endif
+		}
 
 		/// <summary>
 		/// Gets or sets the padding for the button. This is a bindable property.

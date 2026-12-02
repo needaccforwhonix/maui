@@ -21,6 +21,7 @@ namespace Microsoft.Maui.Controls
 		static readonly BindableProperty PriorityProperty = BindableProperty<int>.CreateCompatible(nameof(Priority), typeof(ToolbarItem), 0);
 		public MenuBarItem()
 		{
+			MenuBarTracker.ItemsCollector ??= static tracker => tracker.CollectMenuBarItems();
 			LogicalChildrenInternalBackingStore = new CastingList<Element, IMenuElement>(_menus);
 		}
 
