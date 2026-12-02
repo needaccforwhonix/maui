@@ -48,27 +48,27 @@ namespace Microsoft.Maui.Controls
 		/// <summary>Bindable property for attached property <c>Order</c>.</summary>
 		public static readonly BindableProperty OrderProperty =
 			BindableProperty<int>.CreateCompatible("Order", typeof(FlexLayout), default(int),
-											propertyChanged: OnOrderPropertyChanged);
+											propertyChanging: static (bindable, _, _) => MarkFlexItemPropertiesDirty(bindable), propertyChanged: OnOrderPropertyChanged);
 
 		/// <summary>Bindable property for attached property <c>Grow</c>.</summary>
 		public static readonly BindableProperty GrowProperty =
 			BindableProperty<float>.CreateCompatible("Grow", typeof(FlexLayout), default(float),
-											propertyChanged: OnGrowPropertyChanged, validateValue: (bindable, value) => value >= 0);
+											propertyChanging: static (bindable, _, _) => MarkFlexItemPropertiesDirty(bindable), propertyChanged: OnGrowPropertyChanged, validateValue: (bindable, value) => value >= 0);
 
 		/// <summary>Bindable property for attached property <c>Shrink</c>.</summary>
 		public static readonly BindableProperty ShrinkProperty =
 			BindableProperty<float>.CreateCompatible("Shrink", typeof(FlexLayout), 1f,
-											propertyChanged: OnShrinkPropertyChanged, validateValue: (bindable, value) => value >= 0);
+											propertyChanging: static (bindable, _, _) => MarkFlexItemPropertiesDirty(bindable), propertyChanged: OnShrinkPropertyChanged, validateValue: (bindable, value) => value >= 0);
 
 		/// <summary>Bindable property for attached property <c>AlignSelf</c>.</summary>
 		public static readonly BindableProperty AlignSelfProperty =
 			BindableProperty<FlexAlignSelf>.CreateCompatible("AlignSelf", typeof(FlexLayout), FlexAlignSelf.Auto,
-											propertyChanged: OnAlignSelfPropertyChanged);
+											propertyChanging: static (bindable, _, _) => MarkFlexItemPropertiesDirty(bindable), propertyChanged: OnAlignSelfPropertyChanged);
 
 		/// <summary>Bindable property for attached property <c>Basis</c>.</summary>
 		public static readonly BindableProperty BasisProperty =
 			BindableProperty<FlexBasis>.CreateCompatible("Basis", typeof(FlexLayout), FlexBasis.Auto,
-											propertyChanged: OnBasisPropertyChanged);
+											propertyChanging: static (bindable, _, _) => MarkFlexItemPropertiesDirty(bindable), propertyChanged: OnBasisPropertyChanged);
 
 		/// <summary>Gets or sets the flex direction for child elements within this layout.</summary>
 		/// <remarks>The following image shows the options for</remarks>
@@ -183,44 +183,47 @@ namespace Microsoft.Maui.Controls
 		static Flex.Item GetFlexItem(BindableObject bindable)
 			=> bindable.GetValue((BindableProperty<Flex.Item>)FlexItemProperty);
 
-		static void OnOrderPropertyChanged(BindableObject bindable, int oldValue, int newValue)
+		// The Flex.Item values for these attached properties are refreshed lazily from the
+		// BindableObject on the next layout pass. Marking the item in both the changing and the
+		// changed callbacks keeps it dirty until after the new value is stored, so layouts run by
+		// PropertyChanging/PropertyChanged subscribers and reentrant ClearValue calls cannot leave
+		// a stale value behind.
+		static bool MarkFlexItemPropertiesDirty(BindableObject bindable)
 		{
 			if (!bindable.IsSet(FlexItemProperty))
-				return;
-			GetFlexItem(bindable).Order = newValue;
-			((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.Undefined);
+				return false;
+			GetFlexItem(bindable).NeedsFlexPropertiesUpdate = true;
+			return true;
+		}
+
+		static void OnOrderPropertyChanged(BindableObject bindable, int oldValue, int newValue)
+		{
+			if (MarkFlexItemPropertiesDirty(bindable))
+				((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.Undefined);
 		}
 
 		static void OnGrowPropertyChanged(BindableObject bindable, float oldValue, float newValue)
 		{
-			if (!bindable.IsSet(FlexItemProperty))
-				return;
-			GetFlexItem(bindable).Grow = newValue;
-			((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
+			if (MarkFlexItemPropertiesDirty(bindable))
+				((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
 		}
 
 		static void OnShrinkPropertyChanged(BindableObject bindable, float oldValue, float newValue)
 		{
-			if (!bindable.IsSet(FlexItemProperty))
-				return;
-			GetFlexItem(bindable).Shrink = newValue;
-			((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
+			if (MarkFlexItemPropertiesDirty(bindable))
+				((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
 		}
 
 		static void OnAlignSelfPropertyChanged(BindableObject bindable, FlexAlignSelf oldValue, FlexAlignSelf newValue)
 		{
-			if (!bindable.IsSet(FlexItemProperty))
-				return;
-			GetFlexItem(bindable).AlignSelf = (Flex.AlignSelf)newValue;
-			((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
+			if (MarkFlexItemPropertiesDirty(bindable))
+				((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
 		}
 
 		static void OnBasisPropertyChanged(BindableObject bindable, FlexBasis oldValue, FlexBasis newValue)
 		{
-			if (!bindable.IsSet(FlexItemProperty))
-				return;
-			GetFlexItem(bindable).Basis = newValue.ToFlexBasis();
-			((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
+			if (MarkFlexItemPropertiesDirty(bindable))
+				((VisualElement)bindable).InvalidateMeasureInternal(InvalidationTrigger.MeasureChanged);
 		}
 
 		static void OnDirectionPropertyChanged(BindableObject bindable, FlexDirection oldValue, FlexDirection newValue)
@@ -470,6 +473,7 @@ namespace Microsoft.Maui.Controls
 			item.Shrink = GetShrink(view);
 			item.Basis = GetBasis(view).ToFlexBasis();
 			item.AlignSelf = (Flex.AlignSelf)GetAlignSelf(view);
+			item.NeedsFlexPropertiesUpdate = false;
 		}
 
 		void UpdateItemProperties(IView view, Flex.Item item)
@@ -645,14 +649,37 @@ namespace Microsoft.Maui.Controls
 				var child = this[n];
 				var flexItem = GetFlexItem(child);
 
-				// For bindable children, the attached property changed handlers keep
-				// Order, Grow, Shrink, Basis and AlignSelf in sync with the Flex.Item.
-				if (child is not BindableObject)
+				// Bindable children only need Order, Grow, Shrink, Basis and AlignSelf re-read
+				// when one of those attached properties has changed since the last pass.
+				if (child is not BindableObject || flexItem.NeedsFlexPropertiesUpdate)
 				{
 					InitFlexProperties(child, flexItem);
 				}
 
 				UpdateItemProperties(child, flexItem);
+				EnsureNestedFlexPropertiesUpdated(child, flexItem);
+			}
+		}
+
+		// A nested FlexLayout's items are laid out as part of the root, so its own Layout()
+		// returns early. Refresh only the attached flex properties that changed for its items.
+		static void EnsureNestedFlexPropertiesUpdated(IView child, Flex.Item flexItem)
+		{
+			if (child is not FlexLayout nested || nested._root != flexItem)
+				return;
+
+			for (int n = 0; n < nested.Count; n++)
+			{
+				if (nested[n] is not BindableObject nestedChild)
+					continue;
+
+				var nestedItem = GetFlexItem(nestedChild);
+				if (nestedItem.NeedsFlexPropertiesUpdate)
+				{
+					nested.InitFlexProperties((IView)nestedChild, nestedItem);
+				}
+
+				EnsureNestedFlexPropertiesUpdated((IView)nestedChild, nestedItem);
 			}
 		}
 
