@@ -12,49 +12,52 @@ namespace Microsoft.Maui.Handlers
 {
 	public partial class PickerHandler : IPickerHandler
 	{
-		public static IPropertyMapper<IPicker, IPickerHandler> Mapper = CreateMapper();
-
-		static IPropertyMapper<IPicker, IPickerHandler> CreateMapper()
+		static readonly PropertyMapper<IPicker, PickerHandler> DefaultMapper = new PropertyMapper<IPicker, PickerHandler>(ViewMapper)
 		{
-			var mapper = new PropertyMapper<IPicker, PickerHandler>(ViewMapper)
-			{
 #if __ANDROID__ || WINDOWS
-				[nameof(IPicker.Background)] = MapBackground,
+			[nameof(IPicker.Background)] = MapBackground,
 #endif
 #if __ANDROID__
-				[nameof(IView.IsEnabled)] = MapIsEnabled,
+			[nameof(IView.IsEnabled)] = MapIsEnabled,
 #endif
-				[nameof(IPicker.CharacterSpacing)] = MapCharacterSpacing,
-				[nameof(IPicker.Font)] = MapFont,
-				[nameof(IPicker.SelectedIndex)] = MapSelectedIndex,
-				[nameof(IPicker.TextColor)] = MapTextColor,
-				[nameof(IPicker.Title)] = MapTitle,
-				[nameof(IPicker.TitleColor)] = MapTitleColor,
-				[nameof(ITextAlignment.HorizontalTextAlignment)] = MapHorizontalTextAlignment,
-				[nameof(ITextAlignment.VerticalTextAlignment)] = MapVerticalTextAlignment,
-				[nameof(IPicker.Items)] = MapItems,
-				[nameof(IPicker.IsOpen)] = MapIsOpen,
-				[nameof(IPickerClearButton.IsClearButtonVisible)] = MapIsClearButtonVisible,
-			};
-#if __IOS__ || MACCATALYST
-			mapper[nameof(IView.IsEnabled)] = (handler, picker) =>
+#if IOS || MACCATALYST
+			[nameof(IView.IsEnabled)] = static (handler, picker) =>
 			{
-				mapper.UpdateChainedProperty(nameof(IView.IsEnabled), handler, picker);
+				MapMenuIsEnabled(handler, picker);
 				handler.UpdateValue(nameof(IPickerClearButton.IsClearButtonVisible));
-			};
+			},
+			[nameof(IView.Semantics)] = MapMenuSemantics,
+			[nameof(IView.AutomationId)] = MapMenuAutomationId,
+			[IsInAccessibleTreeKey] = MapMenuIsInAccessibleTree,
 #endif
-			return mapper.WithFrameworkMappingsSealed();
-		}
+			[nameof(IPicker.CharacterSpacing)] = MapCharacterSpacing,
+			[nameof(IPicker.Font)] = MapFont,
+			[nameof(IPicker.SelectedIndex)] = MapSelectedIndex,
+			[nameof(IPicker.TextColor)] = MapTextColor,
+			[nameof(IPicker.Title)] = MapTitle,
+			[nameof(IPicker.TitleColor)] = MapTitleColor,
+			[nameof(ITextAlignment.HorizontalTextAlignment)] = MapHorizontalTextAlignment,
+			[nameof(ITextAlignment.VerticalTextAlignment)] = MapVerticalTextAlignment,
+			[nameof(IPicker.Items)] = MapItems,
+			[nameof(IPicker.PresentationMode)] = MapPresentationMode,
+			[nameof(IPicker.IsOpen)] = MapIsOpen,
+			[nameof(IPickerClearButton.IsClearButtonVisible)] = MapIsClearButtonVisible,
+		}.WithFrameworkMappingsSealed();
 
-		public static CommandMapper<IPicker, IPickerHandler> CommandMapper = new(ViewCommandMapper)
+		public static IPropertyMapper<IPicker, IPickerHandler> Mapper = DefaultMapper;
+
+		static readonly CommandMapper<IPicker, IPickerHandler> DefaultCommandMapper = new(ViewCommandMapper)
 		{
 #if ANDROID
 			[nameof(IPicker.Focus)] = MapFocus,
 			[nameof(IPicker.Unfocus)] = MapUnfocus
-#elif MACCATALYST
+#elif IOS || MACCATALYST
+			[nameof(IPicker.Focus)] = MapFocus,
 			[nameof(IPicker.Unfocus)] = MapUnfocus
 #endif
 		};
+
+		public static CommandMapper<IPicker, IPickerHandler> CommandMapper = DefaultCommandMapper;
 
 		public PickerHandler() : base(Mapper, CommandMapper)
 		{

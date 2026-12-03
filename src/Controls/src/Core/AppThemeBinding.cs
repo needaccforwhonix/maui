@@ -20,7 +20,7 @@ namespace Microsoft.Maui.Controls
 				((IElementDefinition)parent)?.AddResourcesChangedListener(OnParentResourcesChanged);
 			}
 
-			public static BindableProperty AppThemeProperty = BindableProperty.Create("AppTheme", typeof(AppTheme), typeof(AppThemeBinding), AppTheme.Unspecified,
+			public static BindableProperty AppThemeProperty = BindableProperty<AppTheme>.CreateCompatible("AppTheme", typeof(AppThemeBinding), AppTheme.Unspecified,
 				propertyChanged: (bindable, oldValue, newValue) => ((AppThemeProxy)bindable).OnAppThemeChanged());
 			readonly Element _parent;
 
@@ -117,7 +117,8 @@ namespace Microsoft.Maui.Controls
 			{
 				if (!BindingExpressionHelper.TryConvert(ref value, _targetProperty, _targetProperty.ReturnType, true))
 				{
-					BindingDiagnostics.SendBindingFailure(this, null, target, _targetProperty, "AppThemeBinding", BindingExpression.CannotConvertTypeErrorMessage, value, _targetProperty.ReturnType);
+					if (RuntimeFeature.EnableMauiDiagnostics)
+						BindingDiagnostics.SendBindingFailure(this, null, target, _targetProperty, "AppThemeBinding", BindingExpression.CannotConvertTypeErrorMessage, value, _targetProperty.ReturnType);
 					return;
 				}
 				target.SetValueCore(_targetProperty, value, Internals.SetValueFlags.ClearDynamicResource, BindableObject.SetValuePrivateFlags.Default | BindableObject.SetValuePrivateFlags.Converted, specificity);
